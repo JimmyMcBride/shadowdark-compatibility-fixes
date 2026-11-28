@@ -3,7 +3,7 @@ export async function collectSpells(packs, casterClass, sources = [], policy = "
   const matches = [];
   for (const pack of packs) {
     if (pack.metadata.type !== "Item") continue;
-    const index = await pack.getIndex({fields: ["system", "system.alignment"]});
+    const index = await pack.getIndex({fields: ["system"]});
     for (const doc of index) {
       if (doc.type !== "Spell") continue;
       const source = doc.system?.source?.title ?? "";
@@ -21,7 +21,8 @@ export async function collectSpells(packs, casterClass, sources = [], policy = "
     if (!prior || score(entry) > score(prior)) selected.set(key, entry);
   }
   const entries = [...selected.values()];
-  // Older Foundry indexes can omit alignment even when requested.
+  // Foundry v14 rejects overlapping parent and child index projections.
+  // The system index can omit alignment, so hydrate missing values.
   // Hydrate from the exact winning pack, never assume unrestricted.
   await Promise.all(entries.map(async entry => {
     if (entry.doc.system.alignment != null) return;
