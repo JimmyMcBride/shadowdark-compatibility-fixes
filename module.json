@@ -2,7 +2,7 @@
   "id": "shadowdark-compatibility-fixes",
   "title": "Shadowdark Compatibility Fixes",
   "description": "Preserves spell compendium identity during class filtering.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "compatibility": {
     "minimum": "14",
     "maximum": "14"
