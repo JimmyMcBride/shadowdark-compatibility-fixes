@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {collectSpells} from '../scripts/compendium-identity.mjs';
+const spell=(id,classes,source='core')=>({_id:id,name:id,type:'Spell',system:{class:classes,source:{title:source}}});
+const pack=(collection,docs)=>({collection,metadata:{type:'Item'},getIndex:async()=>docs});
+const world=pack('world.spells-edited',[spell('a',['sorc','wiz']),spell('b',['sorc']),spell('c',['sorc'],'other')]);
+const core=pack('shadowdark.spells',[spell('a',['wiz']),spell('b',['wiz']),spell('d',['wiz'])]);
+test('class filtering precedes deduplication, independent of pack order',async()=>{for(const packs of [[world,core],[core,world]]) assert.equal((await collectSpells(packs,'sorc')).length,3)});
+test('matching homebrew preferred; nonmatching homebrew does not hide core',async()=>{const r=await collectSpells([world,core],'wiz');assert.equal(r.length,3);assert.equal(r[0].pack,world.collection);assert.equal(r[1].pack,core.collection)});
+test('preserve-all keeps distinct UUIDs',async()=>{const r=await collectSpells([world,core],'wiz',[],'preserve-all');assert.equal(r.length,4);assert.equal(new Set(r.map(x=>x.uuid)).size,4)});
+test('source filtering preserved',async()=>assert.equal((await collectSpells([world,core],'sorc',['core'])).length,2));
+test('does not mutate index entries',async()=>{await collectSpells([world],'sorc');assert.equal(world.getIndex instanceof Function,true);assert.equal((await world.getIndex())[0].uuid,undefined)});
+test('reproduces 143 versus 12 regression',async()=>{const a=Array.from({length:143},(_,i)=>spell(String(i),['sorc']));const b=a.slice(0,131).map(x=>spell(x._id,['wiz']));assert.equal((await collectSpells([pack('world.spells-edited',a),pack('shadowdark.spells',b)],'sorc')).length,143)});
