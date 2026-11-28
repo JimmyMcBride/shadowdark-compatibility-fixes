@@ -1,0 +1,36 @@
+name: Release
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/*.test.mjs
+      - name: Package release
+        run: |
+          VERSION=$(node -p 'require("./module.json").version')
+          TAG="v$VERSION"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then test "$GITHUB_REF_NAME" = "$TAG"; fi
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          export TAG
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const m=JSON.parse(fs.readFileSync('module.json'));
+          const base=`https://github.com/${process.env.GITHUB_REPOSITORY}/releases`;
+          m.url=`https://github.com/${process.env.GITHUB_REPOSITORY}`;
+          m.manifest=`${base}/latest/download/module.json`;
+          m.download=`${base}/download/${process.env.TAG}/shadowdark-compatibility-fixes.zip`;
+          fs.writeFileSync('module.json',JSON.stringify(m,null,2));
+          JS
+          zip -r shadowdark-compatibility-fixes.zip module.json scripts README.md
+      - run: gh release create "$TAG" module.json shadowdark-compatibility-fixes.zip --target "$GITHUB_SHA" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
